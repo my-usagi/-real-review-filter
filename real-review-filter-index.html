@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f7f7f5"><meta name="apple-mobile-web-app-capable" content="yes">
+<title>Real Review Filter</title>
+<style>
+:root{font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;color:#202124;background:#f7f7f5}
+*{box-sizing:border-box}body{margin:0;padding:22px 16px 48px;max-width:760px;margin-inline:auto}
+header{margin:8px 0 22px}h1{font-size:26px;margin:0 0 7px}p{line-height:1.6;color:#5f6368}
+.card{background:white;border:1px solid #e4e4e0;border-radius:18px;padding:17px;margin:14px 0}
+label{font-weight:650;display:block;margin:12px 0 7px}input,textarea{width:100%;font:inherit;border:1px solid #d6d6d2;border-radius:11px;padding:12px;background:#fff}
+textarea{min-height:190px;resize:vertical;line-height:1.55}button{border:0;border-radius:12px;padding:13px 16px;background:#202124;color:white;font-weight:700;font-size:15px;width:100%;margin-top:12px}
+.muted{font-size:12px;color:#777}.score{font-size:38px;font-weight:800}.pill{display:inline-block;border-radius:999px;padding:5px 10px;font-size:12px;font-weight:700;background:#eee}
+.good{background:#e5f4e9;color:#176b35}.mid{background:#fff3d8;color:#805500}.low{background:#fce8e6;color:#a12b20}
+ul{padding-left:20px;line-height:1.7}.hidden{display:none}.result-title{font-size:17px;font-weight:750;margin-bottom:8px}
+</style>
+</head>
+<body>
+<header><h1>Real Review Filter</h1><p>리뷰의 ‘사람다움’을 단정하지 않고, 실제 경험을 뒷받침하는 단서와 광고성 표현을 살펴보는 도구야.</p></header>
+<section class="card">
+<div class="result-title">리뷰 분석하기</div>
+<label for="title">글 제목 (선택)</label><input id="title" placeholder="예: 무선청소기 6개월 사용 후기">
+<label for="body">본문 또는 검색 결과 설명</label><textarea id="body" placeholder="분석하고 싶은 리뷰의 본문이나 검색 결과 내용을 붙여넣어 줘."></textarea>
+<button id="analyze">경험 근거 분석</button>
+<p class="muted">내용은 이 기기 안에서 분석되며 서버로 전송하지 않아. URL만 입력하면 자동으로 본문을 가져오는 기능은 아직 지원하지 않아.</p>
+</section>
+<section id="result" class="card hidden" aria-live="polite">
+<div class="result-title">분석 결과</div><div id="score" class="score">--</div><span id="label" class="pill">--</span>
+<p id="summary"></p><ul id="reasons"></ul>
+<p class="muted">이 점수는 AI 작성 판별 점수가 아니야. 실제 경험 단서와 홍보·일반론 표현을 기반으로 한 참고 지표야.</p>
+</section>
+<section class="card">
+<div class="result-title">점수 해석</div>
+<ul><li><b>65~100점:</b> 경험을 뒷받침하는 표현이 비교적 많음</li><li><b>42~64점:</b> 판단 보류. 원문과 다른 후기도 확인</li><li><b>0~41점:</b> 경험 근거가 적거나 홍보·일반론 표현이 많음</li></ul>
+<p class="muted">협찬 표기가 있다고 리뷰가 거짓이라는 뜻은 아니며, AI가 작성했는지도 이 점수만으로 알 수 없어.</p>
+</section>
+<script>
+const patterns = {
+ experience:[/내가|저는|제가|직접|우리집|저희집|남편|아내|아이와|부모님과|다녀왔|방문했|사용했|구매했|먹어봤|써봤|받아봤|해봤|겪었/g,/\d+\s?(일|주|개월|달|년|시간|분|회|번째|박|일째)/g,/(불편|아쉬|단점|장점|좋았|별로였|후회|재구매|다시 방문|추천하지|생각보다|의외로|개인적으로)/g,/(월요일|화요일|수요일|목요일|금요일|토요일|일요일|지난달|지난주|작년|올해|어제|오늘)/g,/(만원|원|평|층|호|km|킬로|그램|kg|cm|인치|도)/g],
+ promo:[/(협찬|체험단|원고료|소정의|제품을 제공|제품 제공|업체로부터|광고|파트너스|제휴 링크|쿠팡 파트너스|수수료를 지급)/g,/(구매 링크|최저가|할인 코드|쿠폰 코드|공식 판매처|상담 신청|문의는|예약 링크)/g],
+ generic:/(총정리|완벽 가이드|한눈에 알아보기|핵심만 정리|꼭 알아야 할|모르면 손해|알아보겠습니다|살펴보도록 하겠습니다|결론부터 말하면)/g
+};
+function count(t,r){return (t.match(r)||[]).length}
+function analyze(t){
+ t=t.replace(/\s+/g," ").trim(); let evidence=0,reasons=[];
+ patterns.experience.forEach((r,i)=>{let n=count(t,r);if(n)evidence+=Math.min(n,i===0?3:2)*(i===0?8:6)});
+ if((t.match(/\d+(?:[.,]\d+)?/g)||[]).length>=3)evidence+=8;
+ if(/(하지만|다만|반면|아쉬운 점|단점은)/.test(t)&&/(좋|만족|편리|추천)/.test(t))evidence+=10;
+ let promo=patterns.promo.reduce((s,r)=>s+count(t,r),0),generic=count(t,patterns.generic),score=Math.max(0,Math.min(100,35+evidence-promo*18-generic*5));
+ if(promo)reasons.push("광고·협찬 관련 표현이 감지됐어.");
+ if(generic)reasons.push("일반적인 정보형 표현이 포함돼 있어.");
+ if(evidence>=18)reasons.push("개인 경험·기간·구체적인 상황 표현이 있어.");
+ if(/(단점|아쉬|불편|후회)/.test(t))reasons.push("단점이나 불편 사항을 언급하고 있어.");
+ if(!reasons.length)reasons.push("검색 결과만으로 판단할 근거가 충분하지 않아.");
+ return {score,reasons};
+}
+document.getElementById("analyze").addEventListener("click",()=>{
+ const t=(document.getElementById("title").value+" "+document.getElementById("body").value).trim();
+ if(t.length<30){alert("본문이나 검색 설명을 30자 이상 붙여넣어 줘.");return}
+ const r=analyze(t),box=document.getElementById("result"),label=document.getElementById("label");
+ document.getElementById("score").textContent=r.score+"/100";
+ label.textContent=r.score>=65?"경험 근거 많음":r.score>=42?"판단 보류":"경험 근거 적음";
+ label.className="pill "+(r.score>=65?"good":r.score>=42?"mid":"low");
+ document.getElementById("summary").textContent="경험 단서와 홍보성 표현을 종합한 참고 점수야.";
+ document.getElementById("reasons").innerHTML="";r.reasons.forEach(x=>{let li=document.createElement("li");li.textContent=x;document.getElementById("reasons").appendChild(li)});
+ box.classList.remove("hidden");box.scrollIntoView({behavior:"smooth",block:"start"});
+});
+</script>
+</body></html>
